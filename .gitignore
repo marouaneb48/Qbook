@@ -1,0 +1,64 @@
+# Only the standard Android project belongs in this repository. Other root
+# folders contain local books, archives, conversion tools, backups and experiments.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE*
+!/.github/
+!/app/
+
+# Keep workspace-specific documentation, scripts and outputs local.
+/app/*
+!/app/.gitignore
+!/app/app/
+!/app/build.gradle.kts
+!/app/build.ps1
+!/app/gradle.properties
+!/app/gradle/
+!/app/gradlew
+!/app/gradlew.bat
+!/app/settings.gradle.kts
+
+# Exclude the private tablet preview and its instrumentation tests.
+/app/app/src/tablet/
+/app/app/src/androidTest/**/ScienceSampleTest.kt
+/app/app/src/androidTest/**/ImprovementTest.kt
+
+# Generated library, covers and code excerpts from local books.
+/app/app/src/main/assets/books/
+/app/app/src/main/assets/library/
+/app/app/src/main/assets/reader/python-formatted.js
+*.qbook
+*.epub
+*.pdf
+
+# Local configuration, credentials and signing files.
+.env
+.env.*
+*api*key*.txt
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+google-services.json
+local.properties
+
+# Build products, IDE state and machine-specific files.
+.idea/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+build/
+output/
+tmp/
+*.iml
+*.apk
+*.aab
+*.log
+.DS_Store
+Thumbs.db

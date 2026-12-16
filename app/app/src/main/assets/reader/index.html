@@ -1,0 +1,46 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://qbook.local 'unsafe-inline'; style-src https://qbook.local 'unsafe-inline'; img-src https://qbook.local data:; font-src https://qbook.local; connect-src 'none'; frame-src 'none'">
+<link rel="stylesheet" href="https://qbook.local/reader/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="https://qbook.local/reader/reader.css">
+<link rel="stylesheet" href="https://qbook.local/reader/image-viewer.css">
+<script src="https://qbook.local/reader/vendor/marked.js"></script>
+<script src="https://qbook.local/reader/vendor/dompurify/purify.min.js"></script>
+<script src="https://qbook.local/reader/vendor/highlightjs/highlight.min.js"></script>
+<script src="https://qbook.local/reader/code-highlight.js"></script>
+<script src="https://qbook.local/reader/python-formatted.js"></script>
+<script src="https://qbook.local/reader/vendor/katex/katex.min.js"></script>
+<script src="https://qbook.local/reader/vendor/katex/contrib/auto-render.min.js"></script>
+</head><body><main id="content" aria-label="Book content"></main>
+<dialog id="imageDialog" aria-label="Image viewer" aria-describedby="imageHint">
+  <div class="image-toolbar">
+    <div class="image-title" aria-live="polite">
+      <span id="imageKind">Image</span>
+      <span id="imagePosition" hidden></span>
+    </div>
+    <button id="compareFigure" type="button" hidden>Original</button>
+    <button id="goToImagePage" type="button" hidden>Go to page</button>
+    <button id="closeImage" type="button" aria-label="Close image" autofocus>Close ×</button>
+  </div>
+  <div id="imageStage"><img id="largeImage" alt="" draggable="false"></div>
+  <div id="imageCaption" dir="auto" aria-live="polite" aria-atomic="true" hidden></div>
+  <p id="imageError" hidden>Unable to load this image.</p>
+  <div class="image-controls" aria-label="Image zoom controls">
+    <button id="prevImage" type="button" aria-label="Previous image" hidden>‹</button>
+    <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
+    <output id="imageZoom" aria-label="Zoom level">100%</output>
+    <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
+    <button id="resetImage" type="button" aria-label="Fit image to screen">Fit</button>
+    <button id="nextImage" type="button" aria-label="Next image" hidden>›</button>
+  </div>
+  <p id="imageHint">Pinch to zoom · Drag to move · Double-tap to zoom</p>
+</dialog>
+<script>window.BOOK_DATA=JSON.parse(decodeURIComponent(escape(atob('__PAYLOAD__'))));</script>
+<script src="https://qbook.local/reader/figures.js"></script>
+<script src="https://qbook.local/reader/image-viewer.js"></script>
+<script src="https://qbook.local/reader/equations.js"></script>
+<script src="https://qbook.local/reader/reader-controls.js"></script>
+<script src="https://qbook.local/reader/figure-layout.js"></script>
+<script src="https://qbook.local/reader/question-feed.js"></script>
+<script src="https://qbook.local/reader/reader.js"></script>
+</body></html>
