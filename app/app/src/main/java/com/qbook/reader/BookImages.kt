@@ -61,6 +61,15 @@ internal class BookImages(private val root:File){
             }
         }
 
+        // Remove only the matched image node and its otherwise empty wrapper.
+        // The source text remains the coordinate system for all saved layouts.
+        private val singleImage=Regex("""(?is)<div\b[^>]{0,512}>\s*(?:<img\b[^>]{0,8192}>|!\[[^\]\n]*]\([^\n)]*\))\s*</div\s*>|<img\b[^>]{0,8192}>|!\[[^\n]{0,4096}?]\([^\n)]*\)""")
+        internal fun withoutLogos(text:String,hidden:(String)->Boolean):String{
+            if("assets/" !in text)return text
+            return singleImage.replace(text){m->
+                if(assets(m.value).singleOrNull()?.let(hidden)==true)"" else m.value
+            }
+        }
         internal fun assets(text:String)=references(text).map{(_,src)->
             localPath("index.html",src) ?: src
         }.toList()

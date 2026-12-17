@@ -15,9 +15,10 @@ import java.util.zip.InflaterInputStream
 /** The seek index comes only from the signed APK, never from imported files. */
 internal class SampleZip(private val index:JSONObject, val contents:JSONObject?=null,
                          private val placement:JSONObject?=null, private val gallery:JSONObject?=null,
-                         private val edition:File?=null,
+                         private val edition:File?=null,private val mounted:FolderBook?=null,
                          private val read:(Int,Int)->ByteArray) {
-    val compact get()=edition!=null
+    val compact get()=edition!=null || mounted?.ref?.compact==true
+    fun external(book:FolderBook)=SampleZip(index,contents,placement,gallery,mounted=book,read=book::read)
     fun local(file:File,finalized:Boolean):SampleZip{
         require(file.isFile)
         return SampleZip(index,contents,placement,gallery,file.takeIf{finalized}){off,n->
@@ -54,11 +55,12 @@ internal class SampleZip(private val index:JSONObject, val contents:JSONObject?=
         it.startsWith("text/") }.sorted().joinToString("\n"){it+"="+index.get(it)}
     fun bytes(path:String):ByteArray {
         edition?.let{return ZipFile(it).use{archive->archive.checked(path)}}
-        val fields=index.getJSONArray(path)
+        val fields=if(mounted?.ref?.compact==true)mounted.index.getJSONArray(path) else index.getJSONArray(path)
         val start=fields.getInt(0)
         val packed=fields.getInt(1)
         val size=fields.getInt(2)
-        require(start>=0 && packed in 0..4194304 && size in 0..4194304)
+        val bound=if(compact || mounted?.extension!=null)8388608 else 4194304
+        require(start>=0 && packed in 0..bound && size in 0..bound)
         val input=read(start,packed)
         val data=when(fields.getInt(3)) {
             0 -> input
@@ -78,6 +80,8 @@ internal class SampleZip(private val index:JSONObject, val contents:JSONObject?=
     fun json(path:String)=JSONObject(String(bytes(path),Charsets.UTF_8))
 
     companion object {
+        fun extended(data:JSONObject,read:(Int,Int)->ByteArray)=SampleZip(data.getJSONObject("seek"),
+            data.getJSONObject("contents"),data.getJSONObject("layout"),data.getJSONObject("gallery"),read=read)
         fun bundled(assets:AssetManager, id:String):SampleZip {
             require(Regex("[a-f0-9]{32}").matches(id))
             val index=assets.open("seek/$id.json").bufferedReader().use { JSONObject(it.readText()) }
@@ -135,6 +139,15 @@ class ScienceBook internal constructor(private val zip:SampleZip) {
     }
     val dimensions=JSONObject()
     internal val figures=linkedMapOf<String,FigureSource>()
+    internal var removedLogos:Set<String> = emptySet()
+        private set
+    internal var hiddenLogos:Set<String> = emptySet()
+        private set
+    internal fun applyLogos(choices:Set<String>){
+        hiddenLogos=if(choices.isEmpty())removedLogos else removedLogos+figures.values.mapNotNull{it.hash.takeIf(choices::contains)}
+    }
+    internal fun hidden(path:String)=figures[path]?.hash in hiddenLogos
+    internal fun visibleFigures()=figures.values.filterNot{it.hash in hiddenLogos}
     internal var originalHash=""
         private set
     internal var originalPath=""
@@ -211,7 +224,7 @@ class ScienceBook internal constructor(private val zip:SampleZip) {
             boxes?.optJSONArray(path)?.let { size.put(it) }
             dimensions.put(path,size)
             val sha=item.optString("sha256")
-            if(sha.matches(Regex("[a-f0-9]{64}"))){
+            if(libraryHashPattern.matches(sha)){
                 figures[path]=FigureSource(path,sha,item.getInt("width"),item.getInt("height"))
             }
         }
@@ -286,6 +299,9 @@ class ScienceBook internal constructor(private val zip:SampleZip) {
                 if(value.length()>2)marks[page.id]=RepairContents.decode(value.getString(2))
             }
             drawings.addAll(info.getJSONArray("drawings").strings())
+            removedLogos=info.optJSONArray("removedLogos")?.strings()?.toSet().orEmpty()
+            check(removedLogos.all{h->h !in drawings && figures.values.any{it.hash==h}})
+            applyLogos(emptySet())
             doc.edits.stored=StoredEdits(repairRevision(doc),pages,states,marks){id->mapOf(id to markdown(id))}
         }
         return doc

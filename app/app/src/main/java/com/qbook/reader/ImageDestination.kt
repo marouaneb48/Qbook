@@ -27,7 +27,7 @@ private fun Document.scienceImage(path:String):Pair<Int,ImageText>?{
 // The reader's Markdown and caption rules work on an inert, bounded excerpt.
 // Return only the selected book's text. Never mount or navigate another page.
 internal fun Document.imageCaptionSource(path:String):String?{
-    if(path !in imagePaths)return null
+    if(path !in imagePaths || science?.hidden(path)==true)return null
     if(book.format=="EPUB")return epubCaptions[path]
     val source=canonical
     val hit=if(source.science!=null)source.scienceImage(path)?.second
@@ -42,11 +42,12 @@ internal fun Document.imageCaptionSource(path:String):String?{
     val at=hit.offset-start
     val left=if(start==0)0 else chunk.indexOf("\n\n").takeIf{it>=0 && it+2<=at}?.plus(2) ?: 0
     val right=if(end==text.length)chunk.length else chunk.lastIndexOf("\n\n").takeIf{it>at} ?: chunk.length
-    return chunk.substring(left,right)
+    val excerpt=chunk.substring(left,right)
+    return if(science!=null && science.hiddenLogos.isNotEmpty())BookImages.withoutLogos(excerpt,science::hidden) else excerpt
 }
 
 internal fun Document.imagePosition(path:String,from:Position):Position?{
-    if(path !in imagePaths)return null
+    if(path !in imagePaths || science?.hidden(path)==true)return null
     val owner=imageOwners[path]
     fun position(chapter:String,page:String="")=from.copy(chapterId=chapter,readingPageId=page,
         questionMode=false,fraction=0f)

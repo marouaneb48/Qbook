@@ -76,7 +76,9 @@ class BookRepository(private val context: Context) {
     fun folder(book: Book) = BookPaths.resolve(root, book.id)
     // Inspect only this title. Loading it can install a bundled book or update
     // its navigation files, which a read-only storage page must never do.
-    internal fun storage(book:Book)=measureBookStorage(context,book,catalog[book.id],folder(book))
+    private val additional get()=localPackages?.extension?.rows.orEmpty()
+    private fun isScience(id:String)=catalog[id]?.optBoolean("science")==true || id in additional
+    internal fun storage(book:Book)=measureBookStorage(context,book,catalog[book.id] ?: additional[book.id]?.metadata(),folder(book))
     internal val localPackages by lazy {
         if(context.assets.list("library").orEmpty().contains("packages.txt"))LocalPackages.open(context) else null
     }
@@ -85,20 +87,34 @@ class BookRepository(private val context: Context) {
         cache.remove(id)
         searches.remove(id)
     }
-    internal fun scienceSource(book:Book):Document{
-        check(catalog[book.id]?.optBoolean("science")==true)
-        val source=SampleZip.bundled(context.assets,book.id)
+    private val logoPreferences by lazy{context.getSharedPreferences(LOGO_PREFS,Context.MODE_PRIVATE)}
+    internal fun scienceSource(book:Book):Document=rawScience(book).also{
+        it.science?.applyLogos(logoChoices(logoPreferences.getString(book.id,null)))
+    }
+    internal fun logoImage(book:Book,path:String,hash:String):ByteArray {
+        require(path.matches(Regex("""assets/\d{6}-[a-f0-9]{16}\.(avif|webp|jpg)""")))
+        val external=localPackages?.external(book.id)
+        val data=if(external==null)scienceSource(book).science!!.image(path)
+            else external.archive(context.assets).bytes(path)
+        check(data.libraryDigest()==hash)
+        return data
+    }
+    private fun rawScience(book:Book):Document{
+        check(isScience(book.id))
         val packages=localPackages
+        packages?.external(book.id)?.let{return ScienceBook(it.archive(context.assets)).document(book)}
+        val source=SampleZip.bundled(context.assets,book.id)
         val file=packages?.file(book.id)
         val frozen=packages?.finalInfo(book.id)!=null
         val useLocal=packages?.slim==true || frozen
-        if(useLocal && file?.isFile!=true)error("Missing local book. Install Qbook Setup and prepare the library first.")
+        if(useLocal && file?.isFile!=true)error("Choose Library folder to reconnect Qbook, or prepare the library with Setup.")
         return ScienceBook(if(useLocal)source.local(checkNotNull(file),frozen) else source).document(book)
     }
     private val repairs by lazy { BookRepairs.get(context) }
     internal val repairCounts get()=repairs.counts
 
     fun initialize(): List<Book> = synchronized(bundledInstallLock) {
+        if(localPackages?.slim==true)PortableLibrary.get(context)
         repairs.initialize()
         // Bridge the legacy starter flag so explicit removals remain respected.
         if (prefs.getBoolean("starterInstalled", false)) {
@@ -202,14 +218,18 @@ class BookRepository(private val context: Context) {
                 (prefs.getBoolean("bundled-installed-$id",false) && id !in installed)
             if(!removed)installed[id]=Book.from(row).copy(added=installed[id]?.added ?: prefs.getLong("catalog-added-$id",0))
         }
-        return installed.values.sortedByDescending { maxOf(position(it.id).updated, it.added) }
+        if(additional.isNotEmpty() && PortableLibrary.get(context).linked){
+            for((id,entry) in additional)if(!prefs.getBoolean("bundled-removed-$id",false))installed[id]=entry.book
+        }
+        val times=installed.values.associate{it.id to maxOf(position(it.id).updated,it.added)}
+        return installed.values.sortedByDescending { times.getValue(it.id) }
     }
 
     fun snapshot(books:List<Book> = library()):LibrarySnapshot {
         val positions=books.associate{it.id to position(it.id)}
         val progress=books.associate { book ->
             val p=positions.getValue(book.id)
-            book.id to if(p.updated==0L)0f else if(catalog[book.id]?.optBoolean("science")==true)
+            book.id to if(p.updated==0L)0f else if(isScience(book.id))
                 prefs.getFloat("science-progress-"+book.id,0f)
             else runCatching {
                 val navigation=catalog[book.id]?.getJSONObject("navigation") ?: run {
@@ -234,6 +254,10 @@ class BookRepository(private val context: Context) {
     }
 
     fun coverBytes(book:Book):ByteArray? {
+        additional[book.id]?.let{entry->
+            val source=checkNotNull(localPackages?.external(book.id))
+            return checkNotNull(source.extension).bytes(source.tree,entry.cover)
+        }
         val thumbnail=catalog[book.id]?.optString("thumbnail")?.takeUnless{it.isBlank() || it=="null"}
         return if(thumbnail!=null)context.assets.open(thumbnail).use{it.readBytes()}
         else book.cover?.let{BookPaths.resolve(folder(book),it).readBytes()}
@@ -361,13 +385,14 @@ class BookRepository(private val context: Context) {
             throw e
         }
         doc.edits.replace(page,correction)
+        PortableLibrary.changed(doc.book.id)
         if(doc.edits.stored!=null)repairs.write(doc,page,if(correction==null)null else PageResult.KEPT,null)
         searches.remove(doc.book.id)
         cache.put(doc.book.id,doc)
     }
 
     fun load(book: Book): Document = synchronized(bundledInstallLock) {
-        if(catalog[book.id]?.optBoolean("science")==true) {
+        if(isScience(book.id)) {
             cache[book.id]?.let{return@synchronized it}
             val source=scienceSource(book)
             val doc=if(source.science?.compact==true)source.also{repairs.loadLayout(it)} else withEdits(source)
@@ -499,7 +524,10 @@ class BookRepository(private val context: Context) {
             chapters,imagePaths=images.paths(),imageOwners=images.owners(),epubCaptions=images.epubCaptions())
     }
 
-    fun position(id: String): Position = runCatching { Position.from(JSONObject(prefs.getString("position-$id", "{}")!!)) }.getOrDefault(Position())
+    fun position(id: String): Position {
+        val raw=prefs.getString("position-$id",null) ?: return Position()
+        return runCatching { Position.from(JSONObject(raw)) }.getOrDefault(Position())
+    }
     fun introduceQuestionFeed(id: String): Boolean {
         val key = "question-feed-introduced-$id"
         if(prefs.getBoolean(key,false)) return false
@@ -531,8 +559,9 @@ class BookRepository(private val context: Context) {
         repairHistoryDir(context.noBackupFilesDir,book.id).deleteRecursively()
         assignments.edit { remove(book.id) }
         editFile(book).delete()
+        PortableLibrary.changed(book.id)
         folder(book).deleteRecursively(); cache.remove(book.id);searches.remove(book.id)
-        if(book.id in catalog)prefs.edit().putBoolean("bundled-removed-${book.id}",true).apply()
+        if(book.id in catalog || book.id in additional)prefs.edit().putBoolean("bundled-removed-${book.id}",true).apply()
         prefs.edit().remove("science-progress-"+book.id).remove("position-"+book.id).putString("bookmarks",JSONArray(bookmarks().filter { it.bookId != book.id }.map { it.json() }).toString()).apply()
     }
 }

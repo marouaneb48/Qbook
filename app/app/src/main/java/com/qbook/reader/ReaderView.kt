@@ -60,7 +60,7 @@ fun readerPayload(doc: Document, repo: BookRepository, p: Position, style: Readi
         blocks.put(block)
     }
     return JSONObject().put("bookTitle",doc.book.title).put("heading",heading).put("blocks",blocks)
-        .put("bookId",doc.book.id).put("imagePaths",JSONArray(doc.imagePaths))
+        .put("bookId",doc.book.id).put("imagePaths",JSONArray(doc.imagePaths.filterNot{doc.science?.hidden(it)==true}))
         .also{payload->doc.science?.let{payload.put("scienceImages",it.dimensions)}}
         .also{payload->feed?.let{f->f.keys().forEach{key->payload.put(key,f.get(key))}}}
         .put("pageLabel",if(!p.questionMode && doc.readingPages.isNotEmpty())"Sections" else doc.pageLabel)
@@ -74,7 +74,7 @@ private class ReaderBridge(val web: WebView,val doc:Document, val onPosition: (F
     private var pendingPage:String?=null
     @JavascriptInterface fun page(id:String,mode:String):String = readerPage(doc,id,mode)?.toString() ?: "null"
     @JavascriptInterface fun figure(path:String):String? {
-        if(path.length>180 || doc.science?.figures?.containsKey(path)!=true)return null
+        if(path.length>180 || doc.science?.figures?.containsKey(path)!=true || doc.science.hidden(path))return null
         return runCatching { FigureStore.get(web.context).scene(doc,path) }.getOrNull()
     }
     @JavascriptInterface fun position(fraction: Double, unit: String,version:Int) { web.post { if(fraction.isFinite()) onPosition(fraction.toFloat().coerceIn(0f,1f),unit,version) } }
@@ -82,7 +82,7 @@ private class ReaderBridge(val web: WebView,val doc:Document, val onPosition: (F
     @JavascriptInterface fun loaded(version:Int) { web.post { onLoaded(version) } }
     @JavascriptInterface fun imageViewer(open:Boolean,path:String?) {
         pendingPage=if(!open && selected==path)selected else null
-        selected=path?.takeIf{open && it.length in 1..2048 && it in doc.imagePaths}
+        selected=path?.takeIf{open && it.length in 1..2048 && it in doc.imagePaths && doc.science?.hidden(it)!=true}
         val source=selected
         web.post { if(web.isAttachedToWindow)onImageViewer(open,source) }
     }

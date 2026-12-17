@@ -84,7 +84,7 @@ internal class FigureStore private constructor(private val app:Context):SQLiteOp
     fun index(doc:Document):FigureIndex{
         val states=states(doc)
         val vectors=pdf(doc)
-        val images=requireNotNull(doc.science).figures.values.distinctBy{it.hash}
+        val images=requireNotNull(doc.science).visibleFigures().distinctBy{it.hash}
         var drawn=0;var kept=0;var exact=0
         val issues=mutableListOf<String>()
         for(f in images){
@@ -112,6 +112,7 @@ internal class FigureStore private constructor(private val app:Context):SQLiteOp
             }
         }
         writableDatabase.replaceOrThrow("figures",null,row)
+        PortableLibrary.changed(doc.book.id)
     }
     fun choice(doc:Document,f:FigureSource):FigureChoice {
         readableDatabase.rawQuery("SELECT detail FROM figures WHERE book=? AND rev=? AND asset=? AND state='native'",
@@ -139,6 +140,7 @@ internal class FigureStore private constructor(private val app:Context):SQLiteOp
         check(writableDatabase.update("figures",values,
             "book=? AND rev=? AND asset=? AND state='native' AND data IS NOT NULL AND detail IN (?,?)",
             args(doc)+arrayOf(f.hash,FigureChoice.DRAWING.detail,FigureChoice.ORIGINAL.detail))==1)
+        PortableLibrary.changed(doc.book.id)
         if(use)enable(doc.book.id,true) else updates.update{it+1}
     }
     fun scene(doc:Document,path:String):String? {
@@ -168,6 +170,7 @@ internal class FigureStore private constructor(private val app:Context):SQLiteOp
     fun retireFigures(edition:Document){
         check(edition.science?.compact==true)
         writableDatabase.delete("figures","book=? AND rev=?",args(edition))
+        PortableLibrary.changed(edition.book.id)
         updates.update{it+1}
     }
 }

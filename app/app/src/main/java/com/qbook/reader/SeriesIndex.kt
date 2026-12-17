@@ -28,7 +28,11 @@ internal class SeriesIndex(books: List<Book>, private val overrides: Map<String,
     private val searchText = HashMap<String, String>()
     private fun effective(book: Book) = overrides[book.id] ?: book.series
 
-    val groups = books.groupBy { seriesKey(effective(it)) }.map { (key, members) ->
+    private val canonicalKeys=HashMap<String,String>()
+    val groups = books.groupBy { book ->
+        val name=effective(book)
+        canonicalKeys.getOrPut(name){seriesKey(name)}
+    }.map { (key, members) ->
         val name = cleanSeries(effective(members.first())).ifEmpty { "No series" }
         BookSeries(key, name, members).also { group ->
             for (book in members) {

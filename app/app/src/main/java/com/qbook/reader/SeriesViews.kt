@@ -96,6 +96,8 @@ internal fun SeriesOverview(
                 val total = remember(index, query) { index.findBooks(library.books, query).size }
                 Text("$count series · " + bookCount(total), fontSize = 13.sp, color = Forest)
             }
+            LibraryRefinementButton(repo)
+            LibraryFolderButton(repo)
             DisplayTestButton()
             FilterChip(selected = !recent, onClick = {
                 if (recent) { toggleSort(); scroll.requestScrollToItem(0) }
@@ -177,8 +179,10 @@ internal fun SeriesHeading(group: BookSeries, back: () -> Unit) {
 }
 
 @Composable
-internal fun BookOptions(book: Book, change: () -> Unit, remove: () -> Unit, storage: () -> Unit, view: (() -> Unit)? = null) {
+internal fun BookOptions(book: Book, repo:BookRepository, change: () -> Unit, remove: () -> Unit, storage: () -> Unit, view: (() -> Unit)? = null) {
     var menu by remember { mutableStateOf(false) }
+    var refine by remember(book.id) { mutableStateOf(false) }
+    if(refine)RefinementDialog(repo,book,{refine=false;storage()}){refine=false}
     Box {
         IconButton(onClick = { menu = true }, modifier = Modifier.size(if (view == null) 44.dp else 32.dp)
             .semantics { contentDescription = "Book options for " + book.title }) {
@@ -186,6 +190,8 @@ internal fun BookOptions(book: Book, change: () -> Unit, remove: () -> Unit, sto
         }
         DropdownMenu(menu, { menu = false }) {
             if (view != null) DropdownMenuItem(text = { Text("View series") }, onClick = { menu = false; view() })
+            if(REFINEMENT_ENABLED && book.id in repo.localPackages?.stamps.orEmpty())
+                DropdownMenuItem(text = { Text("Book refinement") }, onClick = { menu = false; refine=true })
             DropdownMenuItem(text = { Text("Book storage") }, onClick = { menu = false; storage() })
             DropdownMenuItem(text = { Text("Change series") }, onClick = { menu = false; change() })
             DropdownMenuItem(text = { Text("Remove from library") }, onClick = { menu = false; remove() })
@@ -222,7 +228,7 @@ internal fun SeriesBookRow(book: Book, repo: BookRepository, progress: Float, re
                         .widthIn(max = 240.dp).fillMaxWidth().height(3.dp), color = Forest, trackColor = Color(0xFFDFE3D9))
                 }
             }
-            Box(Modifier.align(Alignment.Top)) { BookOptions(book, change, remove, storage) }
+            Box(Modifier.align(Alignment.Top)) { BookOptions(book, repo, change, remove, storage) }
         }
     }
 }

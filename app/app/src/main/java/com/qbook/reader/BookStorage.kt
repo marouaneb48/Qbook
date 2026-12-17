@@ -96,7 +96,7 @@ internal class StorageTally(private val science:Boolean){
         record(StorageFamily.INDEX,"Package headers & directory",size-packed)
     }
 
-    fun bundled(apk:ZipFile,book:Book,row:JSONObject,local:File?=null){
+    fun bundled(apk:ZipFile,book:Book,row:JSONObject,local:File?=null,portable:FolderBook?=null){
         fun entry(path:String)=apk.getEntry("assets/$path")
         fun json(path:String)=apk.getInputStream(requireNotNull(entry(path))).bufferedReader().use{JSONObject(it.readText())}
         fun asset(path:String,family:StorageFamily,name:String,required:Boolean=false){
@@ -117,12 +117,23 @@ internal class StorageTally(private val science:Boolean){
             require(pkg.method==ZipEntry.STORED)
             packageParts(json("seek/$id.json"),pkg.compressedSize)
             if(local?.isFile==true)record(StorageFamily.OTHER,"Separate library copy",local.length(),added=true)
+        }else if(portable!=null){
+            val ref=portable.ref
+            check(portable.tree.size(ref.path)==ref.bytes)
+            if(ref.compact)compact(portable.index.let{idx->idx.keys().asSequence().map{it to idx.getJSONArray(it).getLong(1)}},ref.bytes)
+            else packageParts(portable.extension?.index(portable.tree,id)?.getJSONObject("seek") ?: json("seek/$id.json"),ref.bytes)
+            if(local?.isFile==true)record(StorageFamily.OTHER,"Separate library copy",local.length(),added=true)
         }else{
             val stored=checkNotNull(local)
             ZipFile(stored).use{archive->
                 if(archive.getEntry("edition.json")==null)packageParts(json("seek/$id.json"),stored.length())
                 else compact(archive,stored.length())
             }
+        }
+        portable?.extension?.rows?.get(id)?.let{entry->
+            record(StorageFamily.COVER,"Library thumbnail",entry.cover.count.toLong())
+            record(StorageFamily.INDEX,"Seek, contents and figure indexes",entry.index.count.toLong())
+            return
         }
         asset("seek/$id.json",StorageFamily.INDEX,"Random access index",true)
         asset("layout/$id.json",StorageFamily.INDEX,"Figure placement")
@@ -140,16 +151,16 @@ internal class StorageTally(private val science:Boolean){
         }
     }
 
-    fun compact(archive:ZipFile,size:Long){
+    fun compact(archive:ZipFile,size:Long)=compact(archive.entries().asSequence().map{it.name to it.compressedSize},size)
+    private fun compact(entries:Sequence<Pair<String,Long>>,size:Long){
         var accounted=0L
-        for(row in archive.entries().asSequence()){
-            val bytes=row.compressedSize
+        for((name,bytes) in entries){
             accounted+=bytes
             when{
-                row.name.startsWith("reading/")->record(StorageFamily.EDITS,"Final reading pages",bytes,added=true)
-                row.name.startsWith("drawings/")->record(StorageFamily.DRAWINGS,"Active drawings",bytes,added=true)
-                row.name.startsWith("assets/")->record(StorageFamily.IMAGES,"Retained originals",bytes)
-                row.name=="navigation.json"->record(StorageFamily.CONTENTS,"Chapters & reading pages",bytes)
+                name.startsWith("reading/")->record(StorageFamily.EDITS,"Final reading pages",bytes,added=true)
+                name.startsWith("drawings/")->record(StorageFamily.DRAWINGS,"Active drawings",bytes,added=true)
+                name.startsWith("assets/")->record(StorageFamily.IMAGES,"Retained originals",bytes)
+                name=="navigation.json"->record(StorageFamily.CONTENTS,"Chapters & reading pages",bytes)
                 else->record(StorageFamily.INDEX,"Final edition metadata",bytes)
             }
         }

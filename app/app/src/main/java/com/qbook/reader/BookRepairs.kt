@@ -128,6 +128,7 @@ internal class BookRepairs internal constructor(app:Context,name:String=REPAIR_D
                 arrayOf(doc.book.id,rev,bytes,prior))
         }
         doc.organization.value=view
+        PortableLibrary.changed(doc.book.id)
     }
     @Synchronized fun undoLayout(doc:Document){
         require(doc.organization.value!=null)
@@ -145,13 +146,19 @@ internal class BookRepairs internal constructor(app:Context,name:String=REPAIR_D
             }
         }
         doc.organization.value=restored
+        PortableLibrary.changed(doc.book.id)
     }
     @Synchronized fun clearLayout(doc:Document){
         if(doc.organization.value==null)return
         writableDatabase.delete("layouts","book=?",arrayOf(doc.book.id))
         doc.organization.value=null
+        PortableLibrary.changed(doc.book.id)
     }
 
+    @Synchronized fun reloadCounts(){
+        loaded=false
+        initialize()
+    }
     @Synchronized fun initialize(){
         if(loaded)return
         if(path.exists()){
@@ -222,6 +229,7 @@ internal class BookRepairs internal constructor(app:Context,name:String=REPAIR_D
                 summary(db,book,rev,count)
             }
             counts.value=counts.value+(book to count)
+            PortableLibrary.changed(book)
         }
         doc.edits.stored=index
         return index
@@ -252,11 +260,13 @@ internal class BookRepairs internal constructor(app:Context,name:String=REPAIR_D
         index.update(page.id,outcome,body,marks)
         if(old?.done==true || outcome?.done==true)doc.edits.navigationChanged()
         counts.value=counts.value+(book to next)
+        PortableLibrary.changed(book)
         return next
     }
     @Synchronized fun remove(book:String){
         initialize()
         if(path.exists())writableDatabase.delete("layouts","book=?",arrayOf(book))
+        PortableLibrary.changed(book)
         if(book !in counts.value)return
         transaction {db->
             db.delete("pages","book=?",arrayOf(book))
@@ -301,5 +311,6 @@ internal class BookRepairs internal constructor(app:Context,name:String=REPAIR_D
     @Synchronized fun retirePages(final:Document){
         check(final.science?.compact==true && final.edits.stored?.count(final.readingPages.size)?.complete==true)
         transaction{db->db.delete("pages","book=? AND rev=?",arrayOf(final.book.id,repairRevision(final)))}
+        PortableLibrary.changed(final.book.id)
     }
 }

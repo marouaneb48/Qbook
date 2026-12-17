@@ -18,6 +18,13 @@ internal suspend fun sendBoxToChat(view:android.view.View,prompt:String):Unit=er
 @Composable internal fun DisplayTestButton(labelled: Boolean = false) = Unit
 
 @Suppress("UNUSED_PARAMETER")
+@Composable internal fun LibraryFolderButton(repo:BookRepository) = Unit
+
+internal const val REFINEMENT_ENABLED=false
+@Composable internal fun LibraryRefinementButton(repo:BookRepository) = Unit
+@Composable internal fun RefinementDialog(repo:BookRepository,book:Book?,storage:(()->Unit)?,close:()->Unit) = Unit
+
+@Suppress("UNUSED_PARAMETER")
 @Composable internal fun WholeBookAction(doc:Document,repo:BookRepository,pageId:String,started:()->Unit) = Unit
 
 @Suppress("UNUSED_PARAMETER")

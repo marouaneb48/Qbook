@@ -79,7 +79,8 @@ internal fun measureBookStorage(context:Context,book:Book,row:JSONObject?,folder
     val tally=StorageTally(row?.optBoolean("science")==true)
     if(row!=null)tally.measure("Bundled book"){
         val local=if(id.matches(Regex("[a-f0-9]{32}")))File(context.noBackupFilesDir,"qbook-packages-v1/$id.qbook") else null
-        ZipFile(context.applicationInfo.sourceDir).use{bundled(it,book,row,local)}
+        val remote=if(local!=null)PortableLibrary.get(context).book(id) else null
+        ZipFile(context.applicationInfo.sourceDir).use{bundled(it,book,row,local,remote)}
     }
     tally.measure("Book folder"){installed(folder,book,required=row==null)}
     tally.measure("Manual page edits"){

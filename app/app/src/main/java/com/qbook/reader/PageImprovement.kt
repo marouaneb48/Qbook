@@ -3,7 +3,16 @@ package com.qbook.reader
 import org.json.JSONObject
 import java.security.MessageDigest
 
-internal fun ByteArray.hexDigest()=joinToString("") { "%02x".format(it) }
+internal fun ByteArray.hexDigest():String {
+    val digits="0123456789abcdef"
+    val result=CharArray(size*2)
+    for(i in indices){
+        val n=this[i].toInt() and 255
+        result[i*2]=digits[n ushr 4]
+        result[i*2+1]=digits[n and 15]
+    }
+    return String(result)
+}
 private fun digest(value:String)=MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).hexDigest()
 
 /** Keep book markup and links in the app. A response may edit only the text between markers. */

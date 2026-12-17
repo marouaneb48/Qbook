@@ -12,7 +12,10 @@ fun readerPage(doc:Document,id:String,mode:String):JSONObject? {
         val rows=page.unitIds.map{doc.content(it)}
         val enhanced=doc.edits.changed(page)
         val blocks=rows.map{row->unitJson(row).also{block->
-            doc.layout?.let{block.put("markdown",it.displayMarkdown(row.id,row.markdown))}
+            val display=doc.layout?.displayMarkdown(row.id,row.markdown) ?: row.markdown
+            val science=doc.science
+            block.put("markdown",if(science!=null && science.hiddenLogos.isNotEmpty())
+                BookImages.withoutLogos(display,science::hidden) else display)
             if(BOX_CHAT_ENABLED && enhanced && ":::" in row.markdown)
                 block.put("study",StudyBoxes.descriptors(row.markdown))
         }}

@@ -68,6 +68,10 @@ internal val Ink = Color(0xFF273B32)
 internal val Muted = Color(0xFF738076)
 
 class MainActivity: ComponentActivity() {
+    override fun onStop(){
+        super.onStop()
+        PortableLibrary.flushSoon()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -277,7 +281,7 @@ internal class RepairState {
                                 val credit=if(b.author==b.series && b.series.isNotEmpty()) index.groupFor(b).name else b.author
                                 Text(credit,maxLines=1,overflow=TextOverflow.Ellipsis,color=Muted,fontSize=11.sp)
                             }
-                            BookOptions(b,{editSeries=b},{remove=b},{storageId=b.id}) {
+                            BookOptions(b,repo,{editSeries=b},{remove=b},{storageId=b.id}) {
                                 groupQuery="";selectedKey=index.groupFor(b).key;chosenTab="Series"
                             }
                         }
